@@ -7,6 +7,7 @@ A lightweight WordPress plugin that allows you to selectively disable update not
 - **Plugin Updates** — Hide update notices for selected plugins
 - **Theme Updates** — Hide update notices for selected themes
 - **WordPress Core Updates** — Disable core, major, minor, and translation update notices individually
+- **Hide Plugins** — Hide selected plugins (including must-use plugins) completely from the Plugins list
 
 ## Installation
 
@@ -16,11 +17,12 @@ A lightweight WordPress plugin that allows you to selectively disable update not
 
 ## Usage
 
-Navigate to **Settings > Disable Update Notices** where you'll find three tabs:
+Navigate to **Settings > Disable Update Notices** where you'll find four tabs:
 
 - **Plugin Updates** — Check the plugins you want to hide update notices for
 - **Theme Updates** — Check the themes you want to hide update notices for
 - **WordPress Updates** — Toggle core, major, minor, and translation update notices
+- **Hide Plugins** — Check the plugins or must-use plugins to remove from the Plugins list (they keep running, and their update notices are hidden too)
 
 Select the items you want to suppress and click **Save Changes**.
 
