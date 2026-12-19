@@ -2,7 +2,7 @@
 
 A lightweight WordPress plugin that allows you to selectively disable update notices for plugins, themes, and WordPress core.
 
-**Current version:** 1.5.0
+**Current version:** 1.5.1
 
 ## Features
 
@@ -36,6 +36,11 @@ Select the items you want to suppress and click **Save Changes**.
 - PHP 7.0 or higher
 
 ## Changelog
+
+### 1.5.1 — 2026-12-19
+- Fixed status labels showing as plain text: the stylesheet is now versioned so browsers and caches load the latest styles
+- Restyled status labels as small, colored, rounded badges (green active, red inactive, blue network active)
+- Stylesheet now loads only on the plugin's settings page
 
 ### 1.5.0 — 2026-12-19
 - Added Active / Inactive status labels to every plugin and theme list (Plugin Updates, Theme Updates, Hide Plugins and MU-Plugins tabs)

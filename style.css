@@ -7,6 +7,10 @@
 }
 
 .item-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 10px;
 }
 
@@ -19,31 +23,36 @@
   margin: 0;
 }
 
-.dun-status {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 8px;
-  border-radius: 10px;
-  font-size: 11px;
-  line-height: 18px;
+.wrap .dun-status {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10px;
   font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  white-space: nowrap;
   vertical-align: middle;
 }
 
-.dun-status-active {
+.wrap .dun-status-active {
   background: #edfaef;
-  color: #00450c;
-  border: 1px solid #68de7c;
+  border-color: #68de7c;
+  color: #007017;
 }
 
-.dun-status-network {
+.wrap .dun-status-network {
   background: #f0f6fc;
+  border-color: #72aee6;
   color: #0a4b78;
-  border: 1px solid #72aee6;
 }
 
-.dun-status-inactive {
-  background: #f6f7f7;
-  color: #50575e;
-  border: 1px solid #c3c4c7;
+.wrap .dun-status-inactive {
+  background: #fcf0f1;
+  border-color: #f86368;
+  color: #8a2424;
 }
