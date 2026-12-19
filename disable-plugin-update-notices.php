@@ -2,7 +2,7 @@
 /*
 Plugin Name: Disable Update Notices
 Description: This plugin allows you to disable update notices for selected plugins, themes and WordPress.
-Version: 1.2.0
+Version: 1.3.0
 Author: Muhammad Ilham
 Author URI: https://www.linkedin.com/in/muhammad-ilham-shogir/
 */
@@ -40,6 +40,8 @@ if (!class_exists('Disable_Update_Notices')) {
         {
             add_action('admin_menu', [$this, 'add_plugin_page']);
             add_action('admin_init', [$this, 'admin_init_tasks']);
+            add_action('admin_post_dun_install_mu_plugin', [$this, 'handle_install_mu_plugin']);
+            add_action('admin_post_dun_uninstall_mu_plugin', [$this, 'handle_uninstall_mu_plugin']);
             add_action('admin_enqueue_scripts', [$this, 'enqueue_styles']); // Enqueue styles
             add_filter('site_transient_update_plugins', [$this, 'disable_selected_plugin_updates']);
             add_filter('site_transient_update_themes', [$this, 'disable_selected_theme_updates']);
@@ -150,7 +152,12 @@ if (!class_exists('Disable_Update_Notices')) {
                         class="nav-tab <?php echo $this->active_tab == 'wordpress' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e('WordPress Updates', 'disable-update-notices'); ?></a>
                     <a href="?page=disable-update-notices&tab=hide-plugins"
                         class="nav-tab <?php echo $this->active_tab == 'hide-plugins' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e('Hide Plugins', 'disable-update-notices'); ?></a>
+                    <a href="?page=disable-update-notices&tab=mu-plugins"
+                        class="nav-tab <?php echo $this->active_tab == 'mu-plugins' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e('MU-Plugins', 'disable-update-notices'); ?></a>
                 </h2>
+                <?php if ($this->active_tab == 'mu-plugins') : ?>
+                    <?php $this->mu_plugins_tab_content(); ?>
+                <?php else : ?>
                 <form method="post" action="options.php">
                     <?php
                     if ($this->active_tab == 'plugins') {
@@ -169,6 +176,7 @@ if (!class_exists('Disable_Update_Notices')) {
                     submit_button();
                     ?>
                 </form>
+                <?php endif; ?>
             </div>
             <?php
         }
@@ -337,6 +345,178 @@ if (!class_exists('Disable_Update_Notices')) {
             }
 
             return $transient;
+        }
+
+        // MU-Plugins tab: list installed must-use plugins and an upload form
+        private function mu_plugins_tab_content()
+        {
+            $this->render_mu_plugin_notice();
+
+            $can_install = current_user_can('install_plugins');
+            $can_delete = current_user_can('delete_plugins');
+            $mu_plugins = get_mu_plugins();
+            ?>
+            <h2><?php esc_html_e('Installed Must-Use Plugins', 'disable-update-notices'); ?></h2>
+            <p class="description">
+                <?php
+                /* translators: %s: mu-plugins directory path */
+                printf(esc_html__('Must-use plugins live in %s and run automatically on every page. They cannot be deactivated, only removed.', 'disable-update-notices'), '<code>' . esc_html(WPMU_PLUGIN_DIR) . '</code>');
+                ?>
+            </p>
+            <table class="widefat striped dun-mu-table">
+                <thead>
+                    <tr>
+                        <th><?php esc_html_e('Plugin', 'disable-update-notices'); ?></th>
+                        <th><?php esc_html_e('File', 'disable-update-notices'); ?></th>
+                        <th><?php esc_html_e('Version', 'disable-update-notices'); ?></th>
+                        <th><?php esc_html_e('Action', 'disable-update-notices'); ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($mu_plugins)) : ?>
+                        <tr><td colspan="4"><?php esc_html_e('No must-use plugins installed.', 'disable-update-notices'); ?></td></tr>
+                    <?php endif; ?>
+                    <?php foreach ($mu_plugins as $plugin_file => $plugin_data) : ?>
+                        <tr>
+                            <td><strong><?php echo esc_html(!empty($plugin_data['Name']) ? $plugin_data['Name'] : $plugin_file); ?></strong></td>
+                            <td><code><?php echo esc_html($plugin_file); ?></code></td>
+                            <td><?php echo esc_html($plugin_data['Version']); ?></td>
+                            <td>
+                                <?php if ($can_delete) : ?>
+                                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+                                        onsubmit="return confirm('<?php echo esc_js(sprintf(__('Uninstall %s? The file will be deleted permanently.', 'disable-update-notices'), $plugin_file)); ?>');">
+                                        <input type="hidden" name="action" value="dun_uninstall_mu_plugin">
+                                        <input type="hidden" name="mu_plugin" value="<?php echo esc_attr($plugin_file); ?>">
+                                        <?php wp_nonce_field('dun_uninstall_mu_plugin_' . $plugin_file); ?>
+                                        <button type="submit" class="button button-link-delete"><?php esc_html_e('Uninstall', 'disable-update-notices'); ?></button>
+                                    </form>
+                                <?php else : ?>
+                                    &mdash;
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <?php if ($can_install) : ?>
+                <h2><?php esc_html_e('Install Must-Use Plugin', 'disable-update-notices'); ?></h2>
+                <p class="description"><?php esc_html_e('Upload a single .php file. It will be placed in the mu-plugins directory and run immediately. Only upload code you trust.', 'disable-update-notices'); ?></p>
+                <form method="post" enctype="multipart/form-data" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <input type="hidden" name="action" value="dun_install_mu_plugin">
+                    <?php wp_nonce_field('dun_install_mu_plugin'); ?>
+                    <p><input type="file" name="mu_plugin_file" accept=".php" required></p>
+                    <?php submit_button(__('Install Now', 'disable-update-notices'), 'primary', 'submit', false); ?>
+                </form>
+            <?php else : ?>
+                <p><?php esc_html_e('You do not have permission to install plugins (file modifications may be disabled on this site).', 'disable-update-notices'); ?></p>
+            <?php endif;
+        }
+
+        // Show the result notice after an install/uninstall redirect
+        private function render_mu_plugin_notice()
+        {
+            if (empty($_GET['dun_msg'])) {
+                return;
+            }
+
+            $messages = array(
+                'installed'     => array('success', __('Must-use plugin installed.', 'disable-update-notices')),
+                'uninstalled'   => array('success', __('Must-use plugin uninstalled.', 'disable-update-notices')),
+                'no_file'       => array('error', __('No file was uploaded.', 'disable-update-notices')),
+                'invalid_type'  => array('error', __('Only .php files can be installed as must-use plugins.', 'disable-update-notices')),
+                'exists'        => array('error', __('A must-use plugin with that file name already exists. Uninstall it first.', 'disable-update-notices')),
+                'not_found'     => array('error', __('That must-use plugin was not found.', 'disable-update-notices')),
+                'write_failed'  => array('error', __('Could not write to the mu-plugins directory. Check file permissions.', 'disable-update-notices')),
+                'delete_failed' => array('error', __('Could not delete the file. Check file permissions.', 'disable-update-notices')),
+            );
+
+            $key = sanitize_key(wp_unslash($_GET['dun_msg']));
+            if (!isset($messages[$key])) {
+                return;
+            }
+
+            printf('<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>', esc_attr($messages[$key][0]), esc_html($messages[$key][1]));
+        }
+
+        // Redirect back to the MU-Plugins tab with a message
+        private function redirect_mu_tab($msg)
+        {
+            wp_safe_redirect(add_query_arg(
+                array('page' => 'disable-update-notices', 'tab' => 'mu-plugins', 'dun_msg' => $msg),
+                admin_url('options-general.php')
+            ));
+            exit;
+        }
+
+        // Handle must-use plugin upload
+        public function handle_install_mu_plugin()
+        {
+            if (!current_user_can('install_plugins')) {
+                wp_die(esc_html__('You do not have permission to install plugins.', 'disable-update-notices'), 403);
+            }
+            check_admin_referer('dun_install_mu_plugin');
+
+            if (empty($_FILES['mu_plugin_file']) || !is_uploaded_file($_FILES['mu_plugin_file']['tmp_name']) || $_FILES['mu_plugin_file']['error'] !== UPLOAD_ERR_OK) {
+                $this->redirect_mu_tab('no_file');
+            }
+
+            $file_name = sanitize_file_name(wp_unslash($_FILES['mu_plugin_file']['name']));
+            if (strtolower(pathinfo($file_name, PATHINFO_EXTENSION)) !== 'php' || $file_name === '.php') {
+                $this->redirect_mu_tab('invalid_type');
+            }
+
+            if (!wp_mkdir_p(WPMU_PLUGIN_DIR)) {
+                $this->redirect_mu_tab('write_failed');
+            }
+
+            $destination = trailingslashit(WPMU_PLUGIN_DIR) . $file_name;
+            if (file_exists($destination)) {
+                $this->redirect_mu_tab('exists');
+            }
+
+            if (!@move_uploaded_file($_FILES['mu_plugin_file']['tmp_name'], $destination)) {
+                $this->redirect_mu_tab('write_failed');
+            }
+
+            // Match the permissions WordPress uses for files it creates
+            $stat = @stat(dirname($destination));
+            if ($stat) {
+                @chmod($destination, $stat['mode'] & 0000666);
+            }
+
+            $this->redirect_mu_tab('installed');
+        }
+
+        // Handle must-use plugin deletion
+        public function handle_uninstall_mu_plugin()
+        {
+            if (!current_user_can('delete_plugins')) {
+                wp_die(esc_html__('You do not have permission to delete plugins.', 'disable-update-notices'), 403);
+            }
+
+            $plugin_file = isset($_POST['mu_plugin']) ? wp_unslash($_POST['mu_plugin']) : '';
+            check_admin_referer('dun_uninstall_mu_plugin_' . $plugin_file);
+
+            // Only allow deleting files WordPress itself reports as mu-plugins (top-level of the mu-plugins dir)
+            $mu_plugins = get_mu_plugins();
+            if ($plugin_file === '' || !isset($mu_plugins[$plugin_file]) || validate_file($plugin_file) !== 0) {
+                $this->redirect_mu_tab('not_found');
+            }
+
+            $path = trailingslashit(WPMU_PLUGIN_DIR) . $plugin_file;
+            if (!@unlink($path)) {
+                $this->redirect_mu_tab('delete_failed');
+            }
+
+            // Clean up any "hidden" setting for the removed file
+            $hidden_plugins = $this->get_hidden_plugins();
+            $remaining = array_values(array_diff($hidden_plugins, array(self::MU_PREFIX . $plugin_file)));
+            if ($remaining !== $hidden_plugins) {
+                update_option(self::HIDDEN_PLUGINS, $remaining);
+            }
+
+            $this->redirect_mu_tab('uninstalled');
         }
 
         // Disabled themes checkboxes
