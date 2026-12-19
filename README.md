@@ -2,7 +2,7 @@
 
 A lightweight WordPress plugin that allows you to selectively disable update notices for plugins, themes, and WordPress core.
 
-**Current version:** 1.4.0
+**Current version:** 1.5.0
 
 ## Features
 
@@ -36,6 +36,10 @@ Select the items you want to suppress and click **Save Changes**.
 - PHP 7.0 or higher
 
 ## Changelog
+
+### 1.5.0 — 2026-12-19
+- Added Active / Inactive status labels to every plugin and theme list (Plugin Updates, Theme Updates, Hide Plugins and MU-Plugins tabs)
+- Plugins active network-wide show **Network Active**; the parent of an active child theme shows **Active (parent theme)**; must-use plugins show **Active (must-use)**
 
 ### 1.4.0 — 2026-12-19
 - Added `.zip` upload support for must-use plugins
