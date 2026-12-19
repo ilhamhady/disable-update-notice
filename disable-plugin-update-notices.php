@@ -2,7 +2,7 @@
 /*
 Plugin Name: Disable Update Notices
 Description: This plugin allows you to disable update notices for selected plugins, themes and WordPress.
-Version: 1.4.0
+Version: 1.5.0
 Author: Muhammad Ilham
 Author URI: https://www.linkedin.com/in/muhammad-ilham-shogir/
 */
@@ -245,7 +245,7 @@ if (!class_exists('Disable_Update_Notices')) {
                 $checked = in_array($plugin_path, $disabled_plugins) ? 'checked="checked"' : '';
                 echo '<div class="checklist-item">';
                 echo '<div class="checkbox"><input type="checkbox" name="disabled_plugins[]" value="' . esc_attr($plugin_path) . '" ' . $checked . '></div>';
-                echo '<div class="item-name">' . esc_html($plugin_data['Name']) . '</div>';
+                echo '<div class="item-name">' . esc_html($plugin_data['Name']) . ' ' . $this->plugin_status_badge($plugin_path) . '</div>';
                 echo '</div>';
             }
         }
@@ -261,7 +261,7 @@ if (!class_exists('Disable_Update_Notices')) {
 
             echo '<h4>' . esc_html__('Plugins', 'disable-update-notices') . '</h4>';
             foreach (get_plugins() as $plugin_path => $plugin_data) {
-                $this->render_hidden_plugin_checkbox($plugin_path, $plugin_data['Name'], $hidden_plugins);
+                $this->render_hidden_plugin_checkbox($plugin_path, $plugin_data['Name'], $hidden_plugins, $this->plugin_status_badge($plugin_path));
             }
 
             $mu_plugins = get_mu_plugins();
@@ -271,18 +271,63 @@ if (!class_exists('Disable_Update_Notices')) {
             }
             foreach ($mu_plugins as $plugin_path => $plugin_data) {
                 $name = !empty($plugin_data['Name']) ? $plugin_data['Name'] : $plugin_path;
-                $this->render_hidden_plugin_checkbox(self::MU_PREFIX . $plugin_path, $name, $hidden_plugins);
+                $this->render_hidden_plugin_checkbox(self::MU_PREFIX . $plugin_path, $name, $hidden_plugins, $this->mu_plugin_status_badge());
             }
         }
 
         // Render a single hidden plugin checkbox
-        private function render_hidden_plugin_checkbox($value, $name, $hidden_plugins)
+        private function render_hidden_plugin_checkbox($value, $name, $hidden_plugins, $badge = '')
         {
             $checked = in_array($value, $hidden_plugins, true) ? 'checked="checked"' : '';
             echo '<div class="checklist-item">';
             echo '<div class="checkbox"><input type="checkbox" name="hidden_plugins[]" value="' . esc_attr($value) . '" ' . $checked . '></div>';
-            echo '<div class="item-name">' . esc_html($name) . '</div>';
+            echo '<div class="item-name">' . esc_html($name) . ' ' . $badge . '</div>';
             echo '</div>';
+        }
+
+        // Status label markup. $state is a fixed key (active, inactive, network); $text is the visible label.
+        private function status_badge($state, $text)
+        {
+            return '<span class="dun-status dun-status-' . esc_attr($state) . '">' . esc_html($text) . '</span>';
+        }
+
+        // Active / Network Active / Inactive label for a regular plugin
+        private function plugin_status_badge($plugin_path)
+        {
+            if (!function_exists('is_plugin_active')) {
+                require_once ABSPATH . 'wp-admin/includes/plugin.php';
+            }
+
+            if (is_multisite() && is_plugin_active_for_network($plugin_path)) {
+                return $this->status_badge('network', __('Network Active', 'disable-update-notices'));
+            }
+
+            if (is_plugin_active($plugin_path)) {
+                return $this->status_badge('active', __('Active', 'disable-update-notices'));
+            }
+
+            return $this->status_badge('inactive', __('Inactive', 'disable-update-notices'));
+        }
+
+        // Must-use plugins always run, so they are always active
+        private function mu_plugin_status_badge()
+        {
+            return $this->status_badge('active', __('Active (must-use)', 'disable-update-notices'));
+        }
+
+        // Active / Active (parent theme) / Inactive label for a theme
+        private function theme_status_badge($stylesheet)
+        {
+            if ($stylesheet === get_stylesheet()) {
+                return $this->status_badge('active', __('Active', 'disable-update-notices'));
+            }
+
+            // The parent of an active child theme is in use too
+            if ($stylesheet === get_template()) {
+                return $this->status_badge('active', __('Active (parent theme)', 'disable-update-notices'));
+            }
+
+            return $this->status_badge('inactive', __('Inactive', 'disable-update-notices'));
         }
 
         // Remove hidden regular plugins from the Plugins list
@@ -372,12 +417,13 @@ if (!class_exists('Disable_Update_Notices')) {
                         <th><?php esc_html_e('Plugin', 'disable-update-notices'); ?></th>
                         <th><?php esc_html_e('File', 'disable-update-notices'); ?></th>
                         <th><?php esc_html_e('Version', 'disable-update-notices'); ?></th>
+                        <th><?php esc_html_e('Status', 'disable-update-notices'); ?></th>
                         <th><?php esc_html_e('Action', 'disable-update-notices'); ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($mu_plugins)) : ?>
-                        <tr><td colspan="4"><?php esc_html_e('No must-use plugins installed.', 'disable-update-notices'); ?></td></tr>
+                        <tr><td colspan="5"><?php esc_html_e('No must-use plugins installed.', 'disable-update-notices'); ?></td></tr>
                     <?php endif; ?>
                     <?php foreach ($mu_plugins as $plugin_file => $plugin_data) : ?>
                         <tr>
@@ -393,6 +439,7 @@ if (!class_exists('Disable_Update_Notices')) {
                                 <?php endif; ?>
                             </td>
                             <td><?php echo esc_html($plugin_data['Version']); ?></td>
+                            <td><?php echo $this->mu_plugin_status_badge(); ?></td>
                             <td>
                                 <?php if ($can_delete) : ?>
                                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
@@ -742,7 +789,7 @@ if (!class_exists('Disable_Update_Notices')) {
                 $checked = in_array($theme_path, $disabled_themes) ? 'checked="checked"' : '';
                 echo '<div class="checklist-item">';
                 echo '<div class="checkbox"><input type="checkbox" name="disabled_themes[]" value="' . esc_attr($theme_path) . '" ' . $checked . '></div>';
-                echo '<div class="item-name">' . esc_html($theme_data->get('Name')) . '</div>';
+                echo '<div class="item-name">' . esc_html($theme_data->get('Name')) . ' ' . $this->theme_status_badge($theme_path) . '</div>';
                 echo '</div>';
             }
         }

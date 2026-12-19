@@ -18,3 +18,32 @@
 .dun-mu-table form {
   margin: 0;
 }
+
+.dun-status {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.dun-status-active {
+  background: #edfaef;
+  color: #00450c;
+  border: 1px solid #68de7c;
+}
+
+.dun-status-network {
+  background: #f0f6fc;
+  color: #0a4b78;
+  border: 1px solid #72aee6;
+}
+
+.dun-status-inactive {
+  background: #f6f7f7;
+  color: #50575e;
+  border: 1px solid #c3c4c7;
+}
