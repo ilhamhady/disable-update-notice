@@ -2,7 +2,7 @@
 /*
 Plugin Name: Disable Update Notices
 Description: This plugin allows you to disable update notices for selected plugins, themes and WordPress.
-Version: 1.3.0
+Version: 1.4.0
 Author: Muhammad Ilham
 Author URI: https://www.linkedin.com/in/muhammad-ilham-shogir/
 */
@@ -27,6 +27,9 @@ if (!class_exists('Disable_Update_Notices')) {
 
         // Prefix used to store must-use plugin keys (avoids collisions with regular single-file plugins)
         private const MU_PREFIX = 'mu:';
+
+        // Header written into loader files created for folder-based mu-plugins installed from a zip
+        private const MU_FOLDER_HEADER = 'DUN MU Folder';
 
         // Prevent from creating multiple instances
         private function __construct()
@@ -379,7 +382,16 @@ if (!class_exists('Disable_Update_Notices')) {
                     <?php foreach ($mu_plugins as $plugin_file => $plugin_data) : ?>
                         <tr>
                             <td><strong><?php echo esc_html(!empty($plugin_data['Name']) ? $plugin_data['Name'] : $plugin_file); ?></strong></td>
-                            <td><code><?php echo esc_html($plugin_file); ?></code></td>
+                            <td>
+                                <code><?php echo esc_html($plugin_file); ?></code>
+                                <?php $mu_folder = $this->get_mu_loader_folder($plugin_file); ?>
+                                <?php if ($mu_folder !== '') : ?>
+                                    <br><span class="description"><?php
+                                    /* translators: %s: folder name */
+                                    printf(esc_html__('Loads %s', 'disable-update-notices'), '<code>' . esc_html($mu_folder) . '/</code>');
+                                    ?></span>
+                                <?php endif; ?>
+                            </td>
                             <td><?php echo esc_html($plugin_data['Version']); ?></td>
                             <td>
                                 <?php if ($can_delete) : ?>
@@ -401,11 +413,11 @@ if (!class_exists('Disable_Update_Notices')) {
 
             <?php if ($can_install) : ?>
                 <h2><?php esc_html_e('Install Must-Use Plugin', 'disable-update-notices'); ?></h2>
-                <p class="description"><?php esc_html_e('Upload a single .php file. It will be placed in the mu-plugins directory and run immediately. Only upload code you trust.', 'disable-update-notices'); ?></p>
+                <p class="description"><?php esc_html_e('Upload a .php file or a .zip archive. A zip with only .php files installs each file; a zip with a plugin folder installs the folder plus a loader file, since WordPress only runs files at the top of the mu-plugins directory. Plugins run immediately, and activation hooks do not fire. Only upload code you trust.', 'disable-update-notices'); ?></p>
                 <form method="post" enctype="multipart/form-data" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                     <input type="hidden" name="action" value="dun_install_mu_plugin">
                     <?php wp_nonce_field('dun_install_mu_plugin'); ?>
-                    <p><input type="file" name="mu_plugin_file" accept=".php" required></p>
+                    <p><input type="file" name="mu_plugin_file" accept=".php,.zip" required></p>
                     <?php submit_button(__('Install Now', 'disable-update-notices'), 'primary', 'submit', false); ?>
                 </form>
             <?php else : ?>
@@ -424,11 +436,17 @@ if (!class_exists('Disable_Update_Notices')) {
                 'installed'     => array('success', __('Must-use plugin installed.', 'disable-update-notices')),
                 'uninstalled'   => array('success', __('Must-use plugin uninstalled.', 'disable-update-notices')),
                 'no_file'       => array('error', __('No file was uploaded.', 'disable-update-notices')),
-                'invalid_type'  => array('error', __('Only .php files can be installed as must-use plugins.', 'disable-update-notices')),
-                'exists'        => array('error', __('A must-use plugin with that file name already exists. Uninstall it first.', 'disable-update-notices')),
+                'invalid_type'  => array('error', __('Only .php and .zip files can be installed as must-use plugins.', 'disable-update-notices')),
+                'exists'        => array('error', __('A must-use plugin with that file or folder name already exists. Uninstall it first.', 'disable-update-notices')),
+                'fs_unavailable' => array('error', __('Could not access the filesystem directly. Zip installs need direct file access (FS_METHOD "direct").', 'disable-update-notices')),
+                'unzip_failed'  => array('error', __('Could not extract the zip archive. Make sure it is a valid zip file.', 'disable-update-notices')),
+                'invalid_name'  => array('error', __('The zip contains a file name that is not allowed. Rename the files using letters, numbers, dashes and underscores.', 'disable-update-notices')),
+                'empty_zip'     => array('error', __('The zip archive does not contain any PHP files.', 'disable-update-notices')),
+                'no_main_file'  => array('error', __('No main plugin file found. The plugin folder needs a .php file with a "Plugin Name:" header at its top level.', 'disable-update-notices')),
                 'not_found'     => array('error', __('That must-use plugin was not found.', 'disable-update-notices')),
                 'write_failed'  => array('error', __('Could not write to the mu-plugins directory. Check file permissions.', 'disable-update-notices')),
                 'delete_failed' => array('error', __('Could not delete the file. Check file permissions.', 'disable-update-notices')),
+                'folder_left'   => array('warning', __('The plugin was uninstalled, but its folder could not be deleted. It no longer runs; remove the folder manually.', 'disable-update-notices')),
             );
 
             $key = sanitize_key(wp_unslash($_GET['dun_msg']));
@@ -462,12 +480,17 @@ if (!class_exists('Disable_Update_Notices')) {
             }
 
             $file_name = sanitize_file_name(wp_unslash($_FILES['mu_plugin_file']['name']));
-            if (strtolower(pathinfo($file_name, PATHINFO_EXTENSION)) !== 'php' || $file_name === '.php') {
+            $extension = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+            if (!in_array($extension, array('php', 'zip'), true) || pathinfo($file_name, PATHINFO_FILENAME) === '') {
                 $this->redirect_mu_tab('invalid_type');
             }
 
             if (!wp_mkdir_p(WPMU_PLUGIN_DIR)) {
                 $this->redirect_mu_tab('write_failed');
+            }
+
+            if ($extension === 'zip') {
+                $this->redirect_mu_tab($this->install_mu_plugin_zip($_FILES['mu_plugin_file']['tmp_name'], $file_name));
             }
 
             $destination = trailingslashit(WPMU_PLUGIN_DIR) . $file_name;
@@ -488,6 +511,182 @@ if (!class_exists('Disable_Update_Notices')) {
             $this->redirect_mu_tab('installed');
         }
 
+        // Install mu-plugin(s) from a zip archive. Returns a dun_msg code.
+        private function install_mu_plugin_zip($zip_path, $zip_name)
+        {
+            global $wp_filesystem;
+
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+
+            // Only direct access: the upload request can't prompt for FTP credentials
+            if (get_filesystem_method() !== 'direct' || !WP_Filesystem()) {
+                return 'fs_unavailable';
+            }
+
+            $temp_dir = trailingslashit(get_temp_dir()) . 'dun-mu-' . wp_generate_password(12, false);
+            if (!$wp_filesystem->mkdir($temp_dir)) {
+                return 'write_failed';
+            }
+
+            $result = $this->install_mu_plugin_from_dir($zip_path, $zip_name, $temp_dir);
+            $wp_filesystem->delete($temp_dir, true);
+
+            return $result;
+        }
+
+        // Extract the zip into $temp_dir and install from there. Returns a dun_msg code.
+        private function install_mu_plugin_from_dir($zip_path, $zip_name, $temp_dir)
+        {
+            global $wp_filesystem;
+
+            // unzip_file() skips __MACOSX and any entry that would escape the target directory
+            if (is_wp_error(unzip_file($zip_path, $temp_dir))) {
+                return 'unzip_failed';
+            }
+
+            $files = array();
+            $dirs = array();
+            foreach ((array) scandir($temp_dir) as $entry) {
+                if ($entry === '' || $entry[0] === '.') {
+                    continue;
+                }
+                if (is_dir($temp_dir . '/' . $entry)) {
+                    $dirs[] = $entry;
+                } else {
+                    $files[] = $entry;
+                }
+            }
+
+            $php_files = array_values(array_filter($files, function ($file) {
+                return strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'php';
+            }));
+            $mu_dir = trailingslashit(WPMU_PLUGIN_DIR);
+
+            // Case 1: only loose .php files -> install each one at the top of mu-plugins
+            if (empty($dirs)) {
+                if (empty($php_files)) {
+                    return 'empty_zip';
+                }
+                foreach ($php_files as $file) {
+                    if (sanitize_file_name($file) !== $file) {
+                        return 'invalid_name';
+                    }
+                    if (file_exists($mu_dir . $file)) {
+                        return 'exists';
+                    }
+                }
+                foreach ($php_files as $file) {
+                    if (!$wp_filesystem->copy($temp_dir . '/' . $file, $mu_dir . $file, false, FS_CHMOD_FILE)) {
+                        return 'write_failed';
+                    }
+                }
+                return 'installed';
+            }
+
+            // Case 2: a plugin folder. Use the single wrapping folder (loose non-PHP files like a README are
+            // ignored), or the archive root named after the zip.
+            if (count($dirs) === 1 && empty($php_files)) {
+                $source = $temp_dir . '/' . $dirs[0];
+                $folder = sanitize_file_name($dirs[0]);
+            } else {
+                $source = $temp_dir;
+                $folder = sanitize_file_name(pathinfo($zip_name, PATHINFO_FILENAME));
+            }
+
+            if ($folder === '' || validate_file($folder) !== 0) {
+                return 'unzip_failed';
+            }
+
+            $main_file = $this->find_main_plugin_file($source, $folder);
+            if ($main_file === '') {
+                return 'no_main_file';
+            }
+
+            $loader_file = $folder . '.php';
+            if (file_exists($mu_dir . $folder) || file_exists($mu_dir . $loader_file)) {
+                return 'exists';
+            }
+
+            if (!$wp_filesystem->mkdir($mu_dir . $folder, FS_CHMOD_DIR) || is_wp_error(copy_dir($source, $mu_dir . $folder))) {
+                $wp_filesystem->delete($mu_dir . $folder, true);
+                return 'write_failed';
+            }
+
+            // Write the loader last, so a half-copied folder is never loaded
+            $loader = $this->build_mu_loader($source . '/' . $main_file, $folder, $main_file);
+            if (!$wp_filesystem->put_contents($mu_dir . $loader_file, $loader, FS_CHMOD_FILE)) {
+                $wp_filesystem->delete($mu_dir . $folder, true);
+                return 'write_failed';
+            }
+
+            return 'installed';
+        }
+
+        // Find the top-level .php file with a Plugin Name header, preferring {folder}.php
+        private function find_main_plugin_file($dir, $folder)
+        {
+            $candidates = glob(trailingslashit($dir) . '*.php');
+            if (empty($candidates)) {
+                return '';
+            }
+
+            usort($candidates, function ($a, $b) use ($folder) {
+                return (basename($b) === $folder . '.php') - (basename($a) === $folder . '.php');
+            });
+
+            foreach ($candidates as $candidate) {
+                $headers = get_file_data($candidate, array('name' => 'Plugin Name'));
+                if (!empty($headers['name'])) {
+                    return basename($candidate);
+                }
+            }
+
+            return '';
+        }
+
+        // Build the loader file contents, copying the main file's headers so the plugin lists with its real name
+        private function build_mu_loader($main_path, $folder, $main_file)
+        {
+            $headers = get_file_data($main_path, array(
+                'Plugin Name' => 'Plugin Name',
+                'Description' => 'Description',
+                'Version'     => 'Version',
+                'Author'      => 'Author',
+            ));
+
+            $lines = array();
+            foreach ($headers as $label => $value) {
+                // Strip anything that could end the comment block or add lines
+                $value = trim(str_replace(array('*/', "\r", "\n"), ' ', (string) $value));
+                if ($value !== '') {
+                    $lines[] = ' * ' . $label . ': ' . $value;
+                }
+            }
+            $lines[] = ' * ' . self::MU_FOLDER_HEADER . ': ' . $folder;
+
+            return "<?php\n/**\n" . implode("\n", $lines) . "\n */\n\n"
+                . "if (!defined('ABSPATH')) {\n    exit;\n}\n\n"
+                . 'require_once __DIR__ . ' . var_export('/' . $folder . '/' . $main_file, true) . ";\n";
+        }
+
+        // Folder a loader file points to, or '' if the file is not a loader created by this plugin
+        private function get_mu_loader_folder($plugin_file)
+        {
+            $path = trailingslashit(WPMU_PLUGIN_DIR) . $plugin_file;
+            if (!is_file($path)) {
+                return '';
+            }
+
+            $headers = get_file_data($path, array('folder' => self::MU_FOLDER_HEADER));
+            $folder = $headers['folder'];
+
+            if ($folder === '' || validate_file($folder) !== 0 || strpbrk($folder, '/\\') !== false || !is_dir(trailingslashit(WPMU_PLUGIN_DIR) . $folder)) {
+                return '';
+            }
+
+            return $folder;
+        }
+
         // Handle must-use plugin deletion
         public function handle_uninstall_mu_plugin()
         {
@@ -505,8 +704,19 @@ if (!class_exists('Disable_Update_Notices')) {
             }
 
             $path = trailingslashit(WPMU_PLUGIN_DIR) . $plugin_file;
+            $folder = $this->get_mu_loader_folder($plugin_file);
+
+            // Delete the loader first: a loader left pointing at a deleted folder would break the site
             if (!@unlink($path)) {
                 $this->redirect_mu_tab('delete_failed');
+            }
+
+            if ($folder !== '') {
+                require_once ABSPATH . 'wp-admin/includes/file.php';
+                global $wp_filesystem;
+                if (get_filesystem_method() !== 'direct' || !WP_Filesystem() || !$wp_filesystem->delete(trailingslashit(WPMU_PLUGIN_DIR) . $folder, true)) {
+                    $this->redirect_mu_tab('folder_left');
+                }
             }
 
             // Clean up any "hidden" setting for the removed file
