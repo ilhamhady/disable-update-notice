@@ -9,3 +9,12 @@
 .item-name {
   padding: 10px;
 }
+
+.dun-mu-table {
+  max-width: 900px;
+  margin-bottom: 20px;
+}
+
+.dun-mu-table form {
+  margin: 0;
+}
