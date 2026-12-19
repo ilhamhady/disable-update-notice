@@ -2,6 +2,8 @@
 
 A lightweight WordPress plugin that allows you to selectively disable update notices for plugins, themes, and WordPress core.
 
+**Current version:** 1.4.0
+
 ## Features
 
 - **Plugin Updates** — Hide update notices for selected plugins
@@ -32,6 +34,42 @@ Select the items you want to suppress and click **Save Changes**.
 
 - WordPress 5.0 or higher
 - PHP 7.0 or higher
+
+## Changelog
+
+### 1.4.0 — 2026-12-19
+- Added `.zip` upload support for must-use plugins
+- Zips with loose `.php` files install each file; zips with a plugin folder install the folder plus a generated loader file
+- Uninstalling a zip-installed plugin removes both its loader and its folder
+
+### 1.3.0 — 2026-12-19
+- Added **MU-Plugins** tab to install (upload a `.php` file) and uninstall must-use plugins
+- Creates the mu-plugins directory if it doesn't exist
+
+### 1.2.0 — 2026-12-19
+- Added **Hide Plugins** tab to hide selected plugins, including must-use plugins, from the Plugins list
+- Hidden plugins' update notices are suppressed as well
+
+### 1.1.2 — 2023-05-21
+- Further code optimization
+
+### 1.1.1 — 2023-05-21
+- Code optimization, internationalization, and more code comments
+
+### 1.1 — 2023-05-21
+- Added disabling of update notices for themes and WordPress core (core, major, minor, translation)
+
+### 1.0.3 — 2023-05-20
+- Repositioned the Repo link and added a Contact link on the Plugins screen
+
+### 1.0.2 — 2023-05-12
+- Added a Settings link on the Plugins screen
+
+### 1.0.1 — 2023-05-12
+- Minor updates
+
+### 1.0 — 2023-05-12
+- Initial release: disable update notices for selected plugins
 
 ## Author
 
