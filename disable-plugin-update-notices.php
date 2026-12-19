@@ -2,7 +2,7 @@
 /*
 Plugin Name: Disable Update Notices
 Description: This plugin allows you to disable update notices for selected plugins, themes and WordPress.
-Version: 1.5.1
+Version: 1.5.2
 Author: Muhammad Ilham
 Author URI: https://www.linkedin.com/in/muhammad-ilham-shogir/
 */
