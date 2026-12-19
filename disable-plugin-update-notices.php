@@ -2,7 +2,7 @@
 /*
 Plugin Name: Disable Update Notices
 Description: This plugin allows you to disable update notices for selected plugins, themes and WordPress.
-Version: 1.5.0
+Version: 1.5.1
 Author: Muhammad Ilham
 Author URI: https://www.linkedin.com/in/muhammad-ilham-shogir/
 */
@@ -108,9 +108,18 @@ if (!class_exists('Disable_Update_Notices')) {
         }
 
         // Method to enqueue styles
-        public function enqueue_styles()
+        public function enqueue_styles($hook_suffix)
         {
-            wp_enqueue_style('disable-update-notices-style', plugin_dir_url(__FILE__) . 'style.css');
+            // Only needed on this plugin's settings page
+            if ($hook_suffix !== 'settings_page_disable-update-notices') {
+                return;
+            }
+
+            // Version by file modification time so browsers and caches pick up every style change
+            $path = plugin_dir_path(__FILE__) . 'style.css';
+            $version = file_exists($path) ? (string) filemtime($path) : null;
+
+            wp_enqueue_style('disable-update-notices-style', plugin_dir_url(__FILE__) . 'style.css', array(), $version);
         }
 
         // Register settings and define sections
