@@ -1,0 +1,35 @@
+name: Release zip
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches plugin version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(sed -n 's/^Version:[[:space:]]*//p' disable-plugin-update-notices.php | tr -d '[:space:]')"
+          if [ "$tag" != "$version" ]; then
+            echo "Tag v$tag does not match plugin Version $version" >&2
+            exit 1
+          fi
+
+      - name: Build zips
+        run: bin/build-zip.sh HEAD dist
+
+      - name: Attach zips to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
